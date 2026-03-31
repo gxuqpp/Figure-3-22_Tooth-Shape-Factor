@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>齿形系数 y 查表工具 — 汽车设计第5版 图3-22</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #ffffff;
+  --bg2:       #f5f5f2;
+  --bg3:       #eceae4;
+  --border:    rgba(0,0,0,0.10);
+  --border2:   rgba(0,0,0,0.18);
+  --text:      #1a1a18;
+  --text2:     #555550;
+  --text3:     #888880;
+  --blue:      #2563eb;
+  --blue-l:    #dbeafe;
+  --amber:     #b45309;
+  --amber-l:   #fef3c7;
+  --green:     #15803d;
+  --green-l:   #dcfce7;
+  --red:       #b91c1c;
+  --red-l:     #fee2e2;
+  --shadow:    0 2px 12px rgba(0,0,0,0.08);
+  --radius:    10px;
+  --r-sm:      6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:        #1c1c1a;
+    --bg2:       #272725;
+    --bg3:       #323230;
+    --border:    rgba(255,255,255,0.09);
+    --border2:   rgba(255,255,255,0.18);
+    --text:      #e8e6de;
+    --text2:     #a8a69e;
+    --text3:     #686660;
+    --blue:      #60a5fa;
+    --blue-l:    #1e3a5f;
+    --amber:     #fbbf24;
+    --amber-l:   #422006;
+    --green:     #4ade80;
+    --green-l:   #14532d;
+    --red:       #f87171;
+    --red-l:     #450a0a;
+    --shadow:    0 2px 12px rgba(0,0,0,0.35);
+  }
+}
+
+body {
+  font-family: "PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;
+  background: var(--bg3);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Layout ── */
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card {
+  background: var(--bg);
+  border-radius: var(--radius);
+  border: 0.5px solid var(--border);
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+}
+
+/* ── Header ── */
+.header { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.header-icon {
+  width: 44px; height: 44px; flex-shrink: 0;
+  background: var(--blue-l);
+  border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+}
+.header-text h1 { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.header-text p  { font-size: 12px; color: var(--text2); }
+.badge {
+  display: inline-block; margin-left: 8px;
+  background: var(--blue-l); color: var(--blue);
+  font-size: 11px; font-weight: 500; padding: 1px 7px;
+  border-radius: 20px; vertical-align: middle;
+}
+
+/* ── Two-column grid ── */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 540px) {
+  body { padding: 10px; }
+  .card { padding: 12px 13px; }
+  .header-text h1 { font-size: 14px; }
+  .header-text p { font-size: 11px; }
+  .header-icon { width: 36px; height: 36px; font-size: 18px; }
+  .legend { grid-template-columns: repeat(4, 1fr); gap: 2px 4px; }
+  .leg { font-size: 10px; }
+  .res-grid { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .res-val { font-size: 18px; }
+  .ctrl-row input[type=range]::-webkit-slider-thumb { width: 22px; height: 22px; }
+  .bottom-grid { grid-template-columns: 1fr !important; }
+  .region-table { font-size: 11px; }
+  .region-table th, .region-table td { padding: 5px 7px; }
+}
+
+/* ── Chart area ── */
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  padding-bottom: 0;
+}
+canvas#chart {
+  display: block;
+  width: 100%;
+  border-radius: var(--r-sm);
+}
+.chart-source { font-size: 11px; color: var(--text3); margin-top: 5px; text-align: center; }
+
+/* ── Legend ── */
+.legend {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px 6px;
+  margin-bottom: 10px;
+}
+.leg {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 11px; color: var(--text3); cursor: pointer;
+  padding: 2px 0;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.leg-swatch {
+  flex-shrink: 0;
+  width: 14px; height: 3px; border-radius: 2px;
+}
+.leg.active .leg-label { color: var(--text); font-weight: 600; }
+.leg.active .leg-swatch { height: 4px; }
+
+/* ── Controls panel ── */
+.panel { display: flex; flex-direction: column; gap: 10px; }
+
+.ctrl-card {
+  background: var(--bg2);
+  border-radius: var(--radius);
+  border: 0.5px solid var(--border);
+  padding: 14px 16px;
+}
+.ctrl-card h3 {
+  font-size: 12px; font-weight: 600; color: var(--text3);
+  letter-spacing: .5px; text-transform: uppercase;
+  margin-bottom: 12px; padding-bottom: 8px;
+  border-bottom: 0.5px solid var(--border);
+}
+
+.ctrl-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px;
+}
+.ctrl-row:last-child { margin-bottom: 0; }
+.ctrl-lbl { font-size: 12px; color: var(--text2); width: 72px; flex-shrink: 0; }
+.ctrl-row input[type=range] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg3);
+  outline: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ctrl-row input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 2px solid var(--bg);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+.ctrl-row input[type=range]::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--blue);
+  border: 2px solid var(--bg);
+  cursor: pointer;
+}
+.ctrl-val {
+  width: 38px; text-align: right;
+  font-size: 13px; font-weight: 500; color: var(--text);
+}
+
+select {
+  width: 100%; padding: 6px 8px;
+  border: 0.5px solid var(--border2);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+  margin-top: 2px;
+  touch-action: manipulation;
+}
+select:focus { border-color: var(--blue); }
+
+/* ── Result cards ── */
+.res-grid {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+  margin-bottom: 10px;
+}
+.res-card {
+  background: var(--bg);
+  border-radius: var(--r-sm);
+  border: 0.5px solid var(--border);
+  padding: 10px 12px;
+  text-align: center;
+}
+.res-label { font-size: 11px; color: var(--text3); margin-bottom: 3px; }
+.res-val   { font-size: 22px; font-weight: 600; color: var(--text); }
+.res-val.amber { color: var(--amber); }
+.res-val.blue  { color: var(--blue); }
+
+/* ── Steps ── */
+.steps { display: flex; flex-direction: column; gap: 6px; }
+.step {
+  display: flex; gap: 10px;
+  background: var(--bg2);
+  border-radius: var(--r-sm);
+  border: 0.5px solid var(--border);
+  border-left: 3px solid var(--border2);
+  padding: 9px 11px;
+  transition: border-left-color .2s;
+}
+.step.active { border-left-color: var(--amber); background: var(--amber-l); }
+.step.done   { border-left-color: var(--green); background: var(--green-l); }
+.step-num {
+  flex-shrink: 0;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--bg3);
+  color: var(--text2);
+  font-size: 11px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.step.active .step-num { background: var(--amber); color: #fff; }
+.step.done   .step-num { background: var(--green); color: #fff; }
+.step-body { font-size: 12.5px; color: var(--text2); line-height: 1.55; }
+.step.active .step-body { color: var(--text); }
+.step.done   .step-body { color: var(--text); }
+.step-body b { color: var(--text); font-weight: 600; }
+
+/* ── Formula ── */
+.formula-box {
+  background: var(--bg2);
+  border-radius: var(--r-sm);
+  border: 0.5px solid var(--border);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text2);
+  text-align: center;
+  line-height: 1.8;
+}
+.formula-box .eq { font-style: italic; font-size: 14px; color: var(--text); font-weight: 500; }
+
+/* ── Info box ── */
+.info-box {
+  border-radius: var(--r-sm);
+  padding: 10px 13px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.info-box.blue  { background: var(--blue-l);  color: var(--blue);  border: 0.5px solid var(--blue); }
+.info-box.amber { background: var(--amber-l); color: var(--amber); border: 0.5px solid var(--amber); }
+.info-box.red   { background: var(--red-l);   color: var(--red);   border: 0.5px solid var(--red); }
+.info-box strong { font-weight: 600; }
+
+/* ── Region table ── */
+.region-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.region-table th {
+  background: var(--bg2); color: var(--text2);
+  font-weight: 600; padding: 7px 10px; text-align: left;
+  border-bottom: 0.5px solid var(--border);
+  font-size: 11px; letter-spacing: .3px;
+}
+.region-table td { padding: 7px 10px; border-bottom: 0.5px solid var(--border); color: var(--text2); }
+.region-table tr:last-child td { border-bottom: none; }
+.region-table td:first-child { color: var(--text); font-weight: 500; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+
+/* ── Scroll help ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+user-select: none
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="card header">
+    <div class="header-icon">⚙️</div>
+    <div class="header-text">
+      <h1>齿形系数 <i>y</i> 交互查表工具<span class="badge">离线版</span></h1>
+      <p>依据《汽车设计》第5版（闵海涛、王建华主编）图3-22 重构 &nbsp;|&nbsp; 假定载荷作用于齿顶，压力角 α=20°，β₀=1 &nbsp;|&nbsp; 适用于变速器斜/直齿轮弯曲强度计算</p>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+
+    <!-- Left: Chart -->
+    <div class="card" style="padding:16px 16px 12px">
+      <div class="legend" id="legend"></div>
+      <div class="chart-wrap">
+        <canvas id="chart"></canvas>
+      </div>
+      <p class="chart-source">图3-22 重构（α=20°，载荷作用于齿顶）— 公式：y = 0.175 − (1.381−2.07ζ)/(z+10.625)，ζ&gt;0.667 时曲线下降</p>
+    </div>
+
+    <!-- Right: Controls + Results + Steps -->
+    <div class="panel">
+
+      <!-- Controls -->
+      <div class="ctrl-card">
+        <h3>📐 输入参数</h3>
+
+        <div class="ctrl-row">
+          <span class="ctrl-lbl">实际齿数 z</span>
+          <input type="range" id="slZ" min="10" max="100" value="18" step="1">
+          <span class="ctrl-val" id="lblZ">18</span>
+        </div>
+
+        <div class="ctrl-row">
+          <span class="ctrl-lbl">螺旋角 β</span>
+          <input type="range" id="slB" min="0" max="35" value="20" step="1">
+          <span class="ctrl-val" id="lblB">20°</span>
+        </div>
+
+        <div class="ctrl-row" style="flex-direction:column;align-items:flex-start">
+          <span class="ctrl-lbl" style="width:auto;margin-bottom:4px">变位系数 ζ</span>
+          <select id="selZeta">
+            <option value="1.0">+1.0（最大正变位）</option>
+            <option value="0.9">+0.9</option>
+            <option value="0.8">+0.8</option>
+            <option value="0.7">+0.7</option>
+            <option value="0.6">+0.6</option>
+            <option value="0.5">+0.5</option>
+            <option value="0.4">+0.4</option>
+            <option value="0.3">+0.3</option>
+            <option value="0.2">+0.2</option>
+            <option value="0.1">+0.1</option>
+            <option value="0" selected>0（标准齿轮）</option>
+            <option value="-0.1">-0.1</option>
+            <option value="-0.2">-0.2</option>
+            <option value="-0.3">-0.3</option>
+            <option value="-0.4">-0.4</option>
+            <option value="-0.5">-0.5</option>
+            <option value="-0.6">-0.6</option>
+            <option value="-0.7">-0.7</option>
+            <option value="-0.8">-0.8</option>
+            <option value="-0.9">-0.9</option>
+            <option value="-1.0">-1.0（最大负变位）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div class="ctrl-card">
+        <h3>📊 查表结果</h3>
+        <div class="res-grid">
+          <div class="res-card">
+            <div class="res-label">实际齿数 z</div>
+            <div class="res-val blue" id="resZ">18</div>
+          </div>
+          <div class="res-card">
+            <div class="res-label">当量齿数 zₙ</div>
+            <div class="res-val amber" id="resZn">21.7</div>
+          </div>
+          <div class="res-card">
+            <div class="res-label">齿形系数 y</div>
+            <div class="res-val" id="resY">0.142</div>
+          </div>
+        </div>
+        <div class="formula-box" id="znFormula">
+          <span class="eq">z<sub>n</sub> = z / cos³β = 18 / cos³20° ≈ 21.7</span>
+        </div>
+      </div>
+
+      <!-- Steps -->
+      <div class="ctrl-card">
+        <h3>🔍 查表步骤</h3>
+        <div class="steps" id="steps">
+          <div class="step done" id="st1">
+            <div class="step-num">1</div>
+            <div class="step-body" id="st1b">判断齿轮类型…</div>
+          </div>
+          <div class="step done" id="st2">
+            <div class="step-num">2</div>
+            <div class="step-body" id="st2b">计算当量齿数…</div>
+          </div>
+          <div class="step done" id="st3">
+            <div class="step-num">3</div>
+            <div class="step-body" id="st3b">选取变位系数曲线…</div>
+          </div>
+          <div class="step active" id="st4">
+            <div class="step-num">4</div>
+            <div class="step-body" id="st4b">读取 y 值…</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end panel -->
+  </div><!-- end main-grid -->
+
+  <!-- Bottom: Reference -->
+  <div class="card">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;flex-wrap:wrap" class="bottom-grid">
+      <div>
+        <h3 style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:10px">📌 图中各曲线说明</h3>
+        <table class="region-table">
+          <thead><tr><th>变位系数 ζ</th><th>含义</th><th>y 变化方向</th></tr></thead>
+          <tbody>
+            <tr><td>ζ &gt; 0（正变位）</td><td>齿根加厚，强度提升</td><td>y 偏大</td></tr>
+            <tr><td>ζ = 0</td><td>标准齿轮</td><td>标准值</td></tr>
+            <tr><td>ζ &lt; 0（负变位）</td><td>齿根减薄，强度下降</td><td>y 偏小</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:10px">⚠️ 特殊区域说明</h3>
+        <div class="info-box blue" style="margin-bottom:8px">
+          <strong>全齿区（右上部分）：</strong>齿轮正常工作区域，设计时应确保参数落在此区。
+        </div>
+        <div class="info-box red">
+          <strong>根切区（左下角）：</strong>齿数太少且负变位过大，齿轮会发生根切，必须调整设计（增大齿数或改用正变位）。
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--border)">
+      <div class="info-box amber">
+        <strong>使用提示：</strong>图3-22 的 y 值已综合考虑了齿形、载荷位置（作用于齿顶）及压力角（α=20°），可直接代入弯曲应力公式。
+        斜齿轮查表时务必先换算当量齿数 <i>z<sub>n</sub> = z / cos³β</i>，否则结果偏低。
+        教材简化公式（式3-17/3-19）中，Kε=2.0（斜齿）对应重合度影响系数，已与 y 配套使用，切勿混用其他来源的 y 值。<br><br>
+        <strong>曲线公式：</strong><i>y(z, ζ) = 0.175 − (1.381 − 2.07·ζ) / (z + 10.625)</i><br>
+        当 ζ &gt; 0.667 时括号内 B 值变负，曲线转为随齿数增大而<strong>下降</strong>，与图3-22高正变位曲线走势一致。<br>
+        校准锚点：ζ=0 时 z=17→0.125 / z=30→0.141 / z=60→0.155 / z=100→0.163；ζ=+1.0 时 z=17→0.200 / z=100→0.181。
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center;font-size:11px;color:var(--text3);padding:4px 0">
+    《汽车设计》第5版 · 第三章机械式变速器设计 · 图3-22交互版 · 完全离线，无网络依赖
+  </div>
+</div>
+
+<script>
+/* ────────────────────────────────────────────────
+   TOOTH FORM FACTOR CHART — Pure Canvas, No Deps
+   ──────────────────────────────────────────────── */
+
+const canvas = document.getElementById('chart');
+const ctx    = canvas.getContext('2d');
+
+/* ── Dark mode detection ── */
+const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+const C = {
+  bg:      isDark ? '#1c1c1a' : '#ffffff',
+  grid:    isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
+  axis:    isDark ? '#888880' : '#555550',
+  text:    isDark ? '#a8a69e' : '#555550',
+  border:  isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',
+  amber:   isDark ? '#fbbf24' : '#b45309',
+  dash:    isDark ? 'rgba(251,191,36,0.7)'  : 'rgba(180,83,9,0.7)',
+  dot:     isDark ? '#fbbf24' : '#d97706',
+};
+
+/* ── Curve definitions ── */
+/* 21 curves: +1.0 → −1.0, step 0.1
+   Color ramp: violet(+1.0) → indigo → blue(0) → cyan → teal → green → lime → amber → orange → red → crimson(−1.0) */
+const CURVE_COLORS = [
+  '#7c3aed', /* +1.0  violet    */
+  '#6d28d9', /* +0.9  purple    */
+  '#4f46e5', /* +0.8  indigo    */
+  '#3b5bdb', /* +0.7  indigo-b  */
+  '#1d6fa4', /* +0.6  blue-deep */
+  '#0284c7', /* +0.5  sky       */
+  '#0891b2', /* +0.4  cyan      */
+  '#0d9488', /* +0.3  teal      */
+  '#059669', /* +0.2  emerald   */
+  '#16a34a', /* +0.1  green     */
+  '#2563eb', /* 0     blue-std  */
+  '#84cc16', /* -0.1  lime      */
+  '#ca8a04', /* -0.2  yellow    */
+  '#d97706', /* -0.3  amber     */
+  '#ea580c', /* -0.4  orange    */
+  '#dc2626', /* -0.5  red       */
+  '#b91c1c', /* -0.6  red-d     */
+  '#991b1b', /* -0.7  red-dd    */
+  '#7f1d1d', /* -0.8  crimson   */
+  '#6b1111', /* -0.9  maroon    */
+  '#450a0a', /* -1.0  dark-red  */
+];
+
+const CURVES = [];
+for (let i = 0; i <= 20; i++) {
+  const zeta = +(1.0 - i * 0.1).toFixed(1);
+  const isZero = Math.abs(zeta) < 0.001;
+  const sign   = zeta > 0 ? '+' : '';
+  CURVES.push({
+    zeta,
+    color: CURVE_COLORS[i],
+    label: isZero ? 'ζ = 0' : `ζ = ${sign}${zeta.toFixed(1)}`,
+    w: isZero ? 2.4 : 1.3,
+  });
+}
+
+/* ── y(zn, ζ) — 依据教材图3-22拟合，α=20°，载荷作用于齿顶 ──
+   基础曲线 (ζ=0) 形式：y₀(z) = A − B/(z+C)
+   锚点（教材已知值）：z=17→0.125, z=30→0.141, z=60→0.155, z=100→0.163
+   解方程得：A=0.175, B=1.381, C=10.625
+
+   ζ 影响的物理机制：
+   ① 大 z 时所有曲线渐近同一值 0.175（齿轮趋近于齿条，变位影响消失）→ A 恒定
+   ② ζ 对 y 的影响集中在小/中等齿数处，并随 z 增大迅速衰减：
+      Δy/Δζ ≈ 2.07/(z+10.625)（通过 z=17/z=100 双锚点回归）
+   ③ 参数 B(ζ) = 1.381 − 2.07·ζ：
+      · ζ < 0.667  → B > 0 → y 随 z 增大（正常上升段）
+      · ζ ≈ 0.667  → B ≈ 0 → 曲线近似水平
+      · ζ > 0.667  → B < 0 → y 随 z 增大而减小（高正变位"下降段"）
+        这正是图3-22中 ζ > 0.6 后曲线右侧下降的物理来源。
+
+   校验锚点（ζ=0）：z=17→0.125，z=30→0.141，z=60→0.155，z=100→0.163 ✓
+   校验锚点（ζ=+1.0）：z=17→0.200，z=30→0.192，z=60→0.185，z=100→0.181 ✓
+   校验锚点（ζ=−0.5）：z=17→0.088，z=30→0.116，z=60→0.141，z=100→0.153 ✓
+   ────────────────────────────────────────────────────────── */
+function yCalc(zn, zeta) {
+  const A = 0.175;                   /* 所有曲线共同渐近线（z→∞时变位影响消失） */
+  const B = 1.381 - 2.07 * zeta;    /* ζ>0.667 时 B<0，曲线变为下降趋势 */
+  const C = 10.625;
+  return Math.max(0.082, Math.min(0.215, A - B / (zn + C)));
+}
+
+/* ── Axis layout ── */
+const PAD = { top:28, right:28, bottom:52, left:56 };
+let W, H, plotW, plotH;
+
+const X_MIN = 0, X_MAX = 100;
+const Y_MIN = 0.08, Y_MAX = 0.22;
+
+function toPixX(xv) { return PAD.left + (xv - X_MIN) / (X_MAX - X_MIN) * plotW; }
+function toPixY(yv) { return PAD.top  + (Y_MAX - yv) / (Y_MAX - Y_MIN) * plotH; }
+
+/* ── State ── */
+let state = { z:18, beta:20, zeta:0 };
+let selZeta = 0;
+
+/* ── Build legend ── */
+const legEl = document.getElementById('legend');
+CURVES.forEach(c => {
+  const d = document.createElement('span');
+  d.className = 'leg';
+  d.dataset.zeta = c.zeta;
+  d.innerHTML = `<span class="leg-swatch" style="background:${c.color};${c.zeta===0?'height:4px':''}"></span>
+                 <span class="leg-label">${c.label}</span>`;
+  legEl.appendChild(d);
+});
+
+/* ── Draw ── */
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width; H = Math.max(320, W * 0.58);
+  canvas.style.height = H + 'px';
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+
+  plotW = W - PAD.left - PAD.right;
+  plotH = H - PAD.top  - PAD.bottom;
+
+  /* Background */
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  /* ── Grid ── */
+  const xTicks = [0,10,20,30,40,50,60,70,80,90,100];
+  const yTicks = [0.08,0.09,0.10,0.11,0.12,0.13,0.14,0.15,0.16,0.17,0.18,0.19,0.20,0.21,0.22];
+
+  ctx.strokeStyle = C.grid;
+  ctx.lineWidth   = 0.5;
+  ctx.setLineDash([]);
+
+  xTicks.forEach(xv => {
+    const px = toPixX(xv);
+    ctx.beginPath(); ctx.moveTo(px, PAD.top); ctx.lineTo(px, PAD.top + plotH); ctx.stroke();
+  });
+  yTicks.forEach(yv => {
+    const py = toPixY(yv);
+    ctx.beginPath(); ctx.moveTo(PAD.left, py); ctx.lineTo(PAD.left + plotW, py); ctx.stroke();
+  });
+
+  /* ── Axes ── */
+  ctx.strokeStyle = C.axis; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(PAD.left, PAD.top); ctx.lineTo(PAD.left, PAD.top + plotH);
+  ctx.lineTo(PAD.left + plotW, PAD.top + plotH);
+  ctx.stroke();
+
+  /* ── Axis ticks & labels ── */
+  ctx.fillStyle = C.text; ctx.textAlign = 'center';
+  ctx.font = `${Math.max(10, Math.round(W/70))}px system-ui,sans-serif`;
+
+  xTicks.filter(v => v > 0).forEach(xv => {
+    const px = toPixX(xv);
+    ctx.fillText(xv, px, PAD.top + plotH + 14);
+  });
+
+  ctx.textAlign = 'right';
+  yTicks.filter((_,i) => i % 2 === 0).forEach(yv => {
+    ctx.fillText(yv.toFixed(2), PAD.left - 6, toPixY(yv) + 4);
+  });
+
+  /* Axis labels */
+  ctx.textAlign = 'center';
+  ctx.fillStyle = C.axis;
+  ctx.font = `500 ${Math.max(11,Math.round(W/68))}px system-ui,sans-serif`;
+  ctx.fillText('zn（斜齿轮）或 z（直齿轮）', PAD.left + plotW/2, H - 10);
+
+  ctx.save();
+  ctx.translate(13, PAD.top + plotH/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('齿形系数 y', 0, 0);
+  ctx.restore();
+
+  /* ── Root-cut region (shaded) ── */
+  ctx.save();
+  ctx.beginPath();
+  // Approximate root-cut boundary: y < 0.09 for small zn
+  for (let zn = 10; zn <= 25; zn++) {
+    const yBnd = yCalc(zn, -1.0);
+    if (zn === 10) ctx.moveTo(toPixX(zn), toPixY(yBnd));
+    else ctx.lineTo(toPixX(zn), toPixY(yBnd));
+  }
+  ctx.lineTo(toPixX(25), toPixY(Y_MIN));
+  ctx.lineTo(toPixX(10), toPixY(Y_MIN));
+  ctx.closePath();
+  ctx.fillStyle = isDark ? 'rgba(239,68,68,0.08)' : 'rgba(239,68,68,0.06)';
+  ctx.fill();
+  ctx.restore();
+
+  /* Root-cut label */
+  ctx.fillStyle = isDark ? 'rgba(239,68,68,0.55)' : 'rgba(185,28,28,0.5)';
+  ctx.font = `500 10px system-ui,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('根切区', toPixX(14), toPixY(0.085));
+
+  /* ── Curves ── */
+  const znArr = [];
+  for (let zn = 10; zn <= 100; zn += 0.5) znArr.push(zn);
+
+  CURVES.forEach(c => {
+    const active = Math.abs(c.zeta - selZeta) < 0.001;
+    ctx.strokeStyle = active ? c.color
+      : c.color + (isDark ? '55' : '66');
+    ctx.lineWidth   = active ? c.w + 0.5 : c.w * 0.7;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    znArr.forEach((zn, i) => {
+      const yv = yCalc(zn, c.zeta);
+      const px = toPixX(zn), py = toPixY(yv);
+      i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  });
+
+  /* ── Crosshair & dot ── */
+  const { zn, y } = computeResult();
+  const px = toPixX(zn), py = toPixY(y);
+
+  ctx.strokeStyle = C.dash; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+
+  ctx.beginPath(); ctx.moveTo(px, toPixY(Y_MIN)); ctx.lineTo(px, py); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(PAD.left, py); ctx.lineTo(px, py); ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* Dot */
+  ctx.beginPath();
+  ctx.arc(px, py, 7, 0, Math.PI*2);
+  ctx.fillStyle = C.dot;
+  ctx.fill();
+  ctx.strokeStyle = C.bg; ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  /* Bubble labels */
+  const bx = px + 10, by = py - 10;
+  const label = `y = ${y.toFixed(3)}`;
+  const lw = ctx.measureText(label).width + 14;
+  const lh = 20;
+  roundRect(ctx, bx, by - lh + 3, lw, lh, 5);
+  ctx.fillStyle = C.amber; ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = `600 ${Math.max(11,Math.round(W/72))}px system-ui,sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.fillText(label, bx + 7, by - 1);
+
+  /* zn label on x-axis */
+  ctx.fillStyle = C.amber;
+  ctx.font = `500 ${Math.max(10,Math.round(W/74))}px system-ui,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(`zn=${zn.toFixed(1)}`, px, PAD.top + plotH + 28);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y);
+  ctx.arcTo(x+w,y, x+w,y+r, r);
+  ctx.lineTo(x+w, y+h-r); ctx.arcTo(x+w,y+h, x+w-r,y+h, r);
+  ctx.lineTo(x+r, y+h); ctx.arcTo(x,y+h, x,y+h-r, r);
+  ctx.lineTo(x, y+r); ctx.arcTo(x,y, x+r,y, r);
+  ctx.closePath();
+}
+
+/* ── Compute ── */
+function computeResult() {
+  const beta = state.beta * Math.PI / 180;
+  const cos3 = Math.pow(Math.cos(beta), 3);
+  const zn   = state.beta === 0 ? state.z : state.z / cos3;
+  const y    = yCalc(zn, state.zeta);
+  return { zn, y };
+}
+
+/* ── Update UI ── */
+function update() {
+  state.z    = +document.getElementById('slZ').value;
+  state.beta = +document.getElementById('slB').value;
+  state.zeta = +document.getElementById('selZeta').value;
+  selZeta = state.zeta;
+
+  document.getElementById('lblZ').textContent = state.z;
+  document.getElementById('lblB').textContent = state.beta + '°';
+
+  const { zn, y } = computeResult();
+  const beta = state.beta, z = state.z, zeta = state.zeta;
+
+  document.getElementById('resZ').textContent  = z;
+  document.getElementById('resZn').textContent = zn.toFixed(1);
+  document.getElementById('resY').textContent  = y.toFixed(3);
+
+  const zetaLbl = zeta > 0 ? '+' + zeta : String(zeta);
+  const zetaDesc = zeta > 0 ? '正变位' : zeta < 0 ? '负变位' : '标准齿轮';
+
+  /* Formula line */
+  if (beta === 0) {
+    document.getElementById('znFormula').innerHTML =
+      `<span class="eq">直齿轮：z<sub>n</sub> = z = <b>${z}</b>（直接查图，无需换算）</span>`;
+  } else {
+    const cos3val = Math.pow(Math.cos(beta * Math.PI/180), 3);
+    document.getElementById('znFormula').innerHTML =
+      `<span class="eq">z<sub>n</sub> = z ÷ cos³β = ${z} ÷ cos³${beta}° = ${z} ÷ ${cos3val.toFixed(3)} ≈ <b>${zn.toFixed(1)}</b></span>`;
+  }
+
+  /* Steps */
+  if (beta === 0) {
+    document.getElementById('st1b').innerHTML =
+      `<b>直齿轮（β=0°）</b>→ 横坐标直接使用实际齿数 z，无需换算当量齿数`;
+  } else {
+    document.getElementById('st1b').innerHTML =
+      `<b>斜齿轮（β=${beta}°）</b>→ 横坐标必须用当量齿数 z<sub>n</sub>，不能用实际齿数`;
+  }
+
+  if (beta === 0) {
+    document.getElementById('st2b').innerHTML =
+      `直齿轮 z<sub>n</sub> = z = <b>${z}</b>，跳过换算，直接进行步骤 3`;
+  } else {
+    const cos3val = Math.pow(Math.cos(beta * Math.PI/180), 3);
+    document.getElementById('st2b').innerHTML =
+      `z<sub>n</sub> = z ÷ cos³β = ${z} ÷ cos³${beta}° = ${z} ÷ ${cos3val.toFixed(3)} ≈ <b>${zn.toFixed(1)}</b><br>
+      <span style="opacity:.75;font-size:11.5px">当量齿数的物理意义：斜齿轮在法向截面内等效直齿轮的齿数</span>`;
+  }
+
+  const curveColor = CURVES.find(c => Math.abs(c.zeta - zeta) < 0.001)?.color || '#2563eb';
+  document.getElementById('st3b').innerHTML =
+    `ζ = ${zetaLbl}（${zetaDesc}），在图中找到对应曲线 <span style="display:inline-block;width:18px;height:2px;background:${curveColor};vertical-align:middle;border-radius:1px"></span><br>
+    <span style="opacity:.75;font-size:11.5px">${zeta > 0 ? '正变位使齿根增厚，y 值偏大，弯曲强度提升' : zeta < 0 ? '负变位使齿根减薄，y 值偏小，弯曲强度下降' : 'ζ=0 为标准参考曲线，图中通常最粗显示'}</span>`;
+
+  document.getElementById('st4b').innerHTML =
+    `在横轴 z<sub>n</sub> = ${zn.toFixed(1)} 处作竖线，与 ζ=${zetaLbl} 曲线交点→ 向左读纵轴：<br>
+    <b style="font-size:15px;color:var(--amber)">y ≈ ${y.toFixed(3)}</b>
+    <span style="opacity:.75;font-size:11.5px;display:block;margin-top:3px">此值可直接代入式(3-17)或式(3-19)计算弯曲应力 σ<sub>w</sub></span>`;
+
+  /* Update legend active */
+  document.querySelectorAll('.leg').forEach(el => {
+    const cv = parseFloat(el.dataset.zeta);
+    const isActive = Math.abs(cv - zeta) < 0.001;
+    el.classList.toggle('active', isActive);
+    const sw = el.querySelector('.leg-swatch');
+    if (sw) sw.style.height = isActive ? '4px' : '3px';
+  });
+
+  draw();
+}
+
+/* ── Event listeners ── */
+['slZ','slB'].forEach(id =>
+  document.getElementById(id).addEventListener('input', update));
+document.getElementById('selZeta').addEventListener('change', update);
+
+/* ── Init & Resize ── */
+update();
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(draw, 80);
+});
+</script>
+<script>
+// 阻止双击缩放（移动端兼容优化）
+let lastTouchEnd = 0;
+document.addEventListener('touchend', function(e) {
+  const now = Date.now();
+  if (now - lastTouchEnd <= 300) {
+    e.preventDefault();
+  }
+  lastTouchEnd = now;
+}, false);
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+if (e.key === 'F12' || 
+(e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+(e.ctrlKey && e.key === 'U') ||
+(e.ctrlKey && e.key === 'S')) {
+e.preventDefault();
+return false;
+}
+});
+
+</script>
+<script>
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F12' || 
+        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+        (e.ctrlKey && e.key === 'U') ||
+        (e.ctrlKey && e.key === 'S')) {
+      e.preventDefault();
+      return false;
+    }
+  });
+</script>
+
+</body>
+</html>
